@@ -3,7 +3,6 @@
 namespace Mdigi\LaravelJasper\Facades;
 
 use Illuminate\Support\Facades\Facade;
-use Mdigi\LaravelJasper\JasperServiceProvider;
 
 /**
  * @method static \Mdigi\LaravelJasper\DTO\TemplateUploadResponse uploadTemplate(string $filePath, ?string $name = null)
@@ -16,7 +15,7 @@ class Jasper extends Facade
 {
     protected static function getFacadeAccessor()
     {
-        return JasperServiceProvider::CONTAINER_KEY;
+        return 'jasper.client';
     }
 }
 
