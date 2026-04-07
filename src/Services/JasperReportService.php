@@ -35,21 +35,29 @@ class JasperReportService implements JasperClientInterface
         }
 
         $endpoint = $this->endpoint('upload_template');
-
-        $multipart = [
-            [
-                'name' => 'file',
-                'contents' => fopen($filePath, 'rb'),
-                'filename' => basename($filePath),
-            ],
-        ];
-
-        $query = [];
-        if ($name !== null && trim($name) !== '') {
-            $query['name'] = $name;
+        $stream = fopen($filePath, 'rb');
+        if ($stream === false) {
+            throw new JasperConfigurationException('Template file cannot be opened: ' . $filePath);
         }
 
-        $resp = $this->client->postMultipart($endpoint, $multipart, $query);
+        try {
+            $multipart = [
+                [
+                    'name' => 'file',
+                    'contents' => $stream,
+                    'filename' => basename($filePath),
+                ],
+            ];
+
+            $query = [];
+            if ($name !== null && trim($name) !== '') {
+                $query['name'] = $name;
+            }
+
+            $resp = $this->client->postMultipart($endpoint, $multipart, $query);
+        } finally {
+            fclose($stream);
+        }
 
         return TemplateUploadResponse::fromArray($resp);
     }

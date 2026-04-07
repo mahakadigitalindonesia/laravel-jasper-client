@@ -4,6 +4,7 @@ namespace Mdigi\LaravelJasper\Http;
 
 use GuzzleHttp\Client;
 use GuzzleHttp\Exception\GuzzleException;
+use GuzzleHttp\Exception\RequestException;
 use Mdigi\LaravelJasper\Exceptions\JasperConfigurationException;
 use Mdigi\LaravelJasper\Exceptions\JasperRequestException;
 
@@ -58,13 +59,15 @@ class JasperHttpClient
             'multipart' => $multipart,
             'query' => $query,
             'timeout' => $this->getTimeoutSeconds(),
+            'http_errors' => false,
         ];
 
         return $this->requestWithRetry(function () use ($url, $options, $endpoint) {
             try {
                 $resp = $this->http->request('POST', $url, $options);
             } catch (GuzzleException $e) {
-                throw new JasperRequestException('Jasper request failed: ' . $e->getMessage(), null, $endpoint, $e);
+                $statusCode = $this->extractStatusCode($e);
+                throw new JasperRequestException('Jasper request failed: ' . $e->getMessage(), $statusCode, $endpoint, $e);
             }
 
             $status = $resp->getStatusCode();
@@ -80,7 +83,7 @@ class JasperHttpClient
 
             /** @var array<string, mixed> $data */
             return $data;
-        });
+        }, 'POST');
     }
 
     /**
@@ -93,13 +96,15 @@ class JasperHttpClient
         $options = [
             'headers' => $this->buildHeaders(),
             'timeout' => $this->getTimeoutSeconds(),
+            'http_errors' => false,
         ];
 
         return $this->requestWithRetry(function () use ($url, $options, $endpoint) {
             try {
                 $resp = $this->http->request('GET', $url, $options);
             } catch (GuzzleException $e) {
-                throw new JasperRequestException('Jasper request failed: ' . $e->getMessage(), null, $endpoint, $e);
+                $statusCode = $this->extractStatusCode($e);
+                throw new JasperRequestException('Jasper request failed: ' . $e->getMessage(), $statusCode, $endpoint, $e);
             }
 
             $status = $resp->getStatusCode();
@@ -108,7 +113,7 @@ class JasperHttpClient
             }
 
             return (string) $resp->getBody();
-        });
+        }, 'GET');
     }
 
     /**
@@ -124,6 +129,7 @@ class JasperHttpClient
         $options = [
             'headers' => $this->buildHeaders(),
             'timeout' => $this->getTimeoutSeconds(),
+            'http_errors' => false,
         ];
 
         if (!empty($query)) {
@@ -138,7 +144,8 @@ class JasperHttpClient
             try {
                 $resp = $this->http->request($method, $url, $options);
             } catch (GuzzleException $e) {
-                throw new JasperRequestException('Jasper request failed: ' . $e->getMessage(), null, $endpoint, $e);
+                $statusCode = $this->extractStatusCode($e);
+                throw new JasperRequestException('Jasper request failed: ' . $e->getMessage(), $statusCode, $endpoint, $e);
             }
 
             $status = $resp->getStatusCode();
@@ -158,14 +165,14 @@ class JasperHttpClient
 
             /** @var array<string, mixed> $data */
             return $data;
-        });
+        }, $method);
     }
 
     /**
      * @param callable(): mixed $fn
      * @return mixed
      */
-    private function requestWithRetry(callable $fn)
+    private function requestWithRetry(callable $fn, string $method)
     {
         $times = $this->getRetryTimes();
         $sleepMs = $this->getRetrySleepMs();
@@ -175,7 +182,7 @@ class JasperHttpClient
             try {
                 return $fn();
             } catch (JasperRequestException $e) {
-                if ($attempt >= $times) {
+                if ($attempt >= $times || !$this->shouldRetry($method, $e->getStatusCode())) {
                     throw $e;
                 }
             }
@@ -185,6 +192,20 @@ class JasperHttpClient
                 usleep($sleepMs * 1000);
             }
         }
+    }
+
+    private function shouldRetry(string $method, ?int $statusCode): bool
+    {
+        $method = strtoupper(trim($method));
+        if ($method !== 'GET') {
+            return false;
+        }
+
+        if ($statusCode === null) {
+            return true;
+        }
+
+        return $statusCode === 429 || $statusCode >= 500;
     }
 
     /**
@@ -207,7 +228,21 @@ class JasperHttpClient
         foreach ($pathParams as $key => $value) {
             $out = str_replace('{' . $key . '}', rawurlencode($value), $out);
         }
+
+        if (preg_match('/\{[^}]+\}/', $out) === 1) {
+            throw new JasperConfigurationException('Unresolved endpoint path parameter found in: ' . $out);
+        }
+
         return $out;
+    }
+
+    private function extractStatusCode(GuzzleException $e): ?int
+    {
+        if ($e instanceof RequestException && $e->getResponse() !== null) {
+            return $e->getResponse()->getStatusCode();
+        }
+
+        return null;
     }
 
     /**

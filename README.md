@@ -39,12 +39,24 @@ Env yang didukung:
 
 ## Usage
 
-Facade:
+Facade (recommended, explicit import):
 
 ```php
 use Mdigi\LaravelJasper\Facades\Jasper;
 
 $resp = Jasper::listDataSources();
+```
+
+Global short alias `Jasper` (optional):
+
+- Package discovery now provides alias mapping via `composer.json` (`extra.laravel.aliases`).
+- If your app disables discovery, add alias manually in `config/app.php`:
+
+```php
+'aliases' => [
+    // ...
+    'Jasper' => Mdigi\LaravelJasper\Facades\Jasper::class,
+],
 ```
 
 Via dependency injection:
@@ -54,6 +66,18 @@ use Mdigi\LaravelJasper\Contracts\JasperClientInterface;
 
 public function __construct(private JasperClientInterface $jasper) {}
 ```
+
+## IDE Autocomplete (`Jasper::`)
+
+This package adds facade type metadata so static autocomplete can resolve methods from `JasperClientInterface`.
+
+If autocomplete is not refreshed yet in your app:
+
+```bash
+composer dump-autoload
+```
+
+Then reload your IDE window or restart the PHP language server (Intelephense / PHPStorm indexer).
 
 ### uploadTemplate
 

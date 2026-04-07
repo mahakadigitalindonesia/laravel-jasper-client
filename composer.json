@@ -27,7 +27,10 @@
     "laravel": {
       "providers": [
         "Mdigi\\LaravelJasper\\JasperServiceProvider"
-      ]
+      ],
+      "aliases": {
+        "Jasper": "Mdigi\\LaravelJasper\\Facades\\Jasper"
+      }
     }
   },
   "minimum-stability": "dev",

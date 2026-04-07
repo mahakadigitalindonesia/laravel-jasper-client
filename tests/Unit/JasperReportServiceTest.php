@@ -10,6 +10,42 @@ use Mdigi\LaravelJasper\Tests\TestCase;
 
 class JasperReportServiceTest extends TestCase
 {
+    public function test_it_closes_upload_stream_when_upload_fails(): void
+    {
+        $tmp = tempnam(sys_get_temp_dir(), 'jasper-template-');
+        if ($tmp === false) {
+            $this->fail('Failed to create temporary file.');
+        }
+        file_put_contents($tmp, '<jrxml/>');
+
+        $fake = new FakeJasperHttpClient();
+        $fake->throwOnPostMultipart = true;
+
+        $svc = new JasperReportService($fake, [
+            'endpoints' => [
+                'generate_async' => '/api/v1/reports/jobs',
+                'upload_template' => '/api/v1/templates',
+                'generate_status' => '/api/v1/reports/jobs/{job_id}',
+                'download_report' => '/api/v1/reports/jobs/{job_id}/download',
+                'datasources' => '/api/v1/datasources',
+            ],
+        ]);
+
+        try {
+            $svc->uploadTemplate($tmp, 'invoice-template');
+            $this->fail('Expected uploadTemplate to throw RuntimeException.');
+        } catch (\RuntimeException $e) {
+            $this->assertSame('Simulated upload failure', $e->getMessage());
+        } finally {
+            if (is_file($tmp)) {
+                unlink($tmp);
+            }
+        }
+
+        $this->assertNotNull($fake->lastMultipartStream);
+        $this->assertFalse(is_resource($fake->lastMultipartStream));
+    }
+
     public function test_it_can_generate_async_from_dto(): void
     {
         $fake = new FakeJasperHttpClient();
@@ -85,6 +121,12 @@ class FakeJasperHttpClient extends JasperHttpClient
     /** @var array<string, string>|null */
     public $lastPathParams;
 
+    /** @var mixed */
+    public $lastMultipartStream;
+
+    /** @var bool */
+    public $throwOnPostMultipart = false;
+
     public function __construct()
     {
         parent::__construct([
@@ -125,6 +167,11 @@ class FakeJasperHttpClient extends JasperHttpClient
     {
         $this->lastMethod = 'postMultipart';
         $this->lastEndpoint = $endpoint;
+        $this->lastMultipartStream = isset($multipart[0]['contents']) ? $multipart[0]['contents'] : null;
+
+        if ($this->throwOnPostMultipart) {
+            throw new \RuntimeException('Simulated upload failure');
+        }
 
         return ['template_id' => 'tpl-1', 'name' => 'n', 'file_type' => 'jrxml'];
     }
