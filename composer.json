@@ -1,0 +1,35 @@
+{
+  "name": "mdigi/laravel-jasper-client",
+  "description": "Laravel package wrapper for Jasper Reporting Engine REST API",
+  "type": "library",
+  "license": "MIT",
+  "require": {
+    "php": "^8.0.2",
+    "illuminate/support": "^9.0|^10.0|^11.0|^12.0",
+    "illuminate/http": "^9.0|^10.0|^11.0|^12.0",
+    "guzzlehttp/guzzle": "^7.0"
+  },
+  "require-dev": {
+    "orchestra/testbench": "^7.0|^8.0|^9.0|^10.0",
+    "phpunit/phpunit": "^9.6|^10.5|^11.0"
+  },
+  "autoload": {
+    "psr-4": {
+      "Mdigi\\LaravelJasper\\": "src/"
+    }
+  },
+  "autoload-dev": {
+    "psr-4": {
+      "Mdigi\\LaravelJasper\\Tests\\": "tests/"
+    }
+  },
+  "extra": {
+    "laravel": {
+      "providers": [
+        "Mdigi\\LaravelJasper\\JasperServiceProvider"
+      ]
+    }
+  },
+  "minimum-stability": "dev",
+  "prefer-stable": true
+}

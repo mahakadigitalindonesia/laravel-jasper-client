@@ -1,0 +1,10 @@
+services:
+  tests:
+    build:
+      context: .
+    volumes:
+      - ./:/app
+    environment:
+      APP_ENV: testing
+      JASPER_RUN_INTEGRATION_TESTS: "false"
+
